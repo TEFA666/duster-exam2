@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DUSTER - Smart Exam System</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Georgia&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- WARNING OVERLAY -->
+    <div class="warning-overlay" id="warningOverlay">
+        <div class="warning-box">
+            <span style="font-size:80px; display:block; margin-bottom:20px;">🚨</span>
+            <div style="color:#ff0000; font-size:32pt; font-weight:900;">⚠️ VIOLATION</div>
+            <div style="color:#ff4444; font-size:28pt; font-weight:900;">DO NOT CHEAT</div>
+            <div style="color:#ffaaaa; font-size:16pt; line-height:1.8; margin:15px 0;">
+                Leaving the page or opening other windows during the exam is prohibited<br>
+                <strong>Warning: <span style="color:#ff0000; font-size:48pt; font-weight:900; font-family:monospace;" id="warningCountDisplay">1</span> / 3</strong>
+            </div>
+            <button onclick="closeWarning()" style="background:#ff0000; color:#fff; border:none; padding:15px 40px; border-radius:10px; font-size:14pt; font-weight:bold; cursor:pointer; margin-top:20px;">I Understand</button>
+        </div>
+    </div>
+
+    <!-- 1. LOGIN SCREEN -->
+    <div id="login-container" class="login-box">
+        <h2 style="color: var(--accent-light);">DUSTER</h2>
+        <p style="color: var(--text-muted); margin-bottom: 20px; font-size: 10pt;">Smart Exam System</p>
+        <p style="color: var(--accent-light); font-size: 8pt; margin-bottom: 15px;">🔄 Questions change every time</p>
+
+        <div class="input-group">
+            <label>Student Name:</label>
+            <input type="text" id="student-name" placeholder="Enter your full name..." autocomplete="off">
+        </div>
+        <button id="start-btn">Start Exam</button>
+        <div class="nav-links" style="margin-top: 15px;">
+            <a onclick="switchScreen('admin-login')">Admin Login</a>
+        </div>
+    </div>
+
+    <!-- 2. ADMIN LOGIN -->
+    <div id="admin-login-container" class="login-box hidden">
+        <h2 style="color:var(--accent-light);">Admin Dashboard</h2>
+        <div class="input-group">
+            <label>Admin Password:</label>
+            <input type="password" id="admin-password" placeholder="Enter admin password..." autocomplete="off">
+        </div>
+        <button id="admin-login-btn">Login</button>
+        <div class="nav-links" style="margin-top: 15px;">
+            <a onclick="switchScreen('login')">Student Portal</a>
+        </div>
+    </div>
+
+    <!-- 3. ADMIN DASHBOARD -->
+    <div id="admin-dashboard-container" class="admin-box hidden">
+        <header>
+            <h2>⚙️ Question Management</h2>
+        </header>
+
+        <!-- SMART BULK PASTE -->
+        <div style="background: linear-gradient(145deg, rgba(173,122,30,0.08), rgba(255,215,0,0.02)); border:2px solid var(--accent-color); border-radius:12px; padding:20px; margin-bottom:20px;">
+            <h3 style="color:var(--accent-light); text-align:center; margin-bottom:10px;">📋 Smart Bulk Paste (50-100 Questions)</h3>
+            <p style="color:var(--text-muted); font-size:9pt; text-align:center; margin-bottom:15px;">
+                Paste your questions in this format:<br>
+                <strong style="color:var(--accent-light);">Question</strong> → <strong style="color:var(--accent-light);">Options (A, B, C, D)</strong> → <strong style="color:var(--accent-light);">* or ✅ before the correct answer</strong>
+            </p>
+            
+            <div class="input-group">
+                <label>📝 Paste Questions Here:</label>
+                <textarea id="bulk-smart-input" placeholder="Example:
+What is CSS?
+A) Styling language
+B) Programming language
+C) Database
+D) Framework
+✅ A
+
+What is HTML?
+A) Styling
+B) Structure
+C) Database
+D) Server
+* B
+
+What is JavaScript?
+A) Styling
+B) Database
+C) Programming language
+D) Design
+✓ C" style="min-height:300px;"></textarea>
+            </div>
+
+            <div class="bulk-time-row">
+                <div class="input-group">
+                    <label>⏱️ Default Time per Question (seconds):</label>
+                    <div class="time-input-wrapper">
+                        <button type="button" onclick="adjustBulkTime(-5)">−</button>
+                        <input type="number" id="bulk-default-time" value="20" min="5" max="300" step="5">
+                        <button type="button" onclick="adjustBulkTime(5)">+</button>
+                    </div>
+                    <small class="time-hint">Minimum: 5s | Recommended: 10-30s</small>
+                </div>
+                <div style="display:flex; align-items:flex-end; gap:15px; margin-bottom:15px;">
+                    <button id="bulk-smart-btn" style="background:linear-gradient(145deg, #1a0033, #2d004d); border-color:#9b59b6; color:#d8b4fe;">🧠 Process & Add Questions</button>
+                    <button id="bulk-clear-btn" class="btn-secondary" style="border-color:#500; color:#ff8888;">🗑️ Clear All</button>
+                </div>
+            </div>
+            
+            <div id="bulk-smart-result" style="margin-top:10px; color:#a78bfa; font-size:11pt; text-align:center; padding:10px; background:rgba(0,0,0,0.3); border-radius:8px;"></div>
+        </div>
+
+        <!-- ADD SINGLE QUESTION -->
+        <div style="background: rgba(173,122,30,0.05); border:1px solid var(--card-border); border-radius:12px; padding:20px; margin-bottom:20px;">
+            <h3 style="color:var(--accent-light); text-align:center; margin-bottom:15px;">➕ Add Single Question</h3>
+            
+            <form id="add-question-form" onsubmit="event.preventDefault();">
+                <div class="input-group">
+                    <label>Question Text:</label>
+                    <input type="text" id="new-q-text" required>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div class="input-group"><label>Option A:</label><input type="text" id="opt-0" required></div>
+                    <div class="input-group"><label>Option B:</label><input type="text" id="opt-1" required></div>
+                    <div class="input-group"><label>Option C:</label><input type="text" id="opt-2" required></div>
+                    <div class="input-group"><label>Option D:</label><input type="text" id="opt-3" required></div>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div class="input-group">
+                        <label>Correct Answer:</label>
+                        <select id="new-q-answer">
+                            <option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>⏱️ Time (seconds):</label>
+                        <div class="time-input-wrapper">
+                            <button type="button" onclick="adjustTime(-5)">−</button>
+                            <input type="number" id="new-q-time" value="20" min="5" max="300" step="5" required>
+                            <button type="button" onclick="adjustTime(5)">+</button>
+                        </div>
+                        <small class="time-hint">Minimum: 5s</small>
+                    </div>
+                </div>
+                <button type="button" id="save-question-btn">➕ Add Question</button>
+            </form>
+        </div>
+
+        <!-- QUESTION BANK -->
+        <h3 style="margin-top:20px; color:var(--accent-light);">📚 Question Bank: <span id="question-count">0</span></h3>
+        <div class="admin-table-wrapper">
+            <table class="question-manager-table">
+                <thead><tr><th>Question</th><th>⏱️ Time</th><th>Difficulty</th><th>Action</th></tr></thead>
+                <tbody id="admin-questions-list"></tbody>
+            </table>
+        </div>
+
+        <!-- STUDENT HISTORY -->
+        <h3 style="margin-top:25px; color:var(--warning);">📊 Student History:</h3>
+        <div class="admin-table-wrapper">
+            <table class="question-manager-table">
+                <thead><tr><th>Name</th><th>Score</th><th>%</th><th>Level</th><th>Weaknesses</th><th>Date</th><th>Status</th></tr></thead>
+                <tbody id="admin-history-list"></tbody>
+            </table>
+        </div>
+
+        <!-- LEADERBOARD -->
+        <h3 style="margin-top:25px; color:var(--gold);">🏆 Leaderboard:</h3>
+        <div id="leaderboard-admin" style="margin-bottom:15px;"></div>
+
+        <button onclick="clearHistory()" class="btn-secondary" style="margin-top:10px; width:auto; font-size:9pt; padding:5px 15px; border-color:#500; color:#ff8888;">🗑️ Clear History</button>
+        <button onclick="switchScreen('login')" style="margin-top:25px; background-color:#222;">🚪 Logout</button>
+    </div>
+
+    <!-- 4. EXAM CONTAINER -->
+    <div id="quiz-container" class="container hidden">
+        <header>
+            <h1>📝 DUSTER Exam</h1>
+            <p style="font-size:10pt; color:var(--text-muted);">🔄 Questions are randomly shuffled each time</p>
+        </header>
+
+        <div class="exam-status-bar">
+            <div><span id="display-name" style="font-weight:bold;"></span></div>
+            <div class="question-timer" id="qTimer">--</div>
+            <div style="color:var(--incorrect);"><span id="warnings-count">0 / 3</span></div>
+            <div class="ai-status">
+                <span class="dot"></span>
+                <span>🧠 AI Active</span>
+            </div>
+        </div>
+
+        <div class="progress-bar-container"><div id="progress" class="progress-bar"></div></div>
+
+        <div id="question-box">
+            <div id="q-text" class="question-text">Loading...</div>
+            <ul id="options-container" class="options-list"></ul>
+        </div>
+
+        <div style="margin-top:20px; display:grid; grid-template-columns:1fr 1fr; gap:15px; align-items:center;">
+            <span id="q-counter">Question: 1 of --</span>
+            <div style="display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap;">
+                <button id="skip-btn" class="btn-skip" style="width:auto; padding:10px 20px;">⏭️ Skip</button>
+                <button id="next-btn" style="width:auto; padding:10px 25px;" class="hidden">Next ➡</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. RESULTS CONTAINER -->
+    <div id="result-container" class="container hidden" style="text-align:center;">
+        <h2 id="result-title" style="color:var(--accent-light);">Exam Processed</h2>
+        <p><strong id="res-student-name"></strong></p>
+
+        <div id="medal-display" style="margin:15px 0;"></div>
+        
+        <div style="width:130px; height:130px; border-radius:50%; border:4px solid var(--accent-color); margin:20px auto; display:flex; flex-direction:column; justify-content:center; align-items:center; background:#000; box-shadow:0 0 40px var(--accent-glow);">
+            <span id="res-score" style="font-size:26pt; font-weight:bold;">0</span>
+            <span style="font-size:9pt; color:var(--text-muted);">Correct</span>
+        </div>
+
+        <div id="res-feedback" style="font-size:14pt; margin:15px 0; font-weight:bold;"></div>
+        <p id="res-percent" style="margin-bottom:25px;"></p>
+
+        <div id="weakness-report" style="display:none; margin-top:20px; padding:15px; background:#0a0a0a; border:1px solid var(--accent-color); border-radius:8px; text-align:left; line-height:1.8;"></div>
+
+        <!-- CERTIFICATE -->
+        <div class="cert-outer-wrapper" style="width:100%; overflow-x:auto; margin-bottom:20px;">
+            <div id="certificate" class="certificate-container">
+                <div class="cert-layout">
+                    <div class="cert-left-content">
+                        <div class="watermark-text">DUSTER</div>
+                        <div class="cert-badge">★</div>
+                        <h1>Certificate of Excellence</h1>
+                        <div class="sub-title">This certificate is proudly presented by DUSTER</div>
+                        <div class="cert-text">This is to certify that:</div>
+                        <div class="student-title-name" id="cert-student-name">Student Full Name</div>
+                        <div style="width:120px; height:1px; background:var(--accent-color); margin:15px auto;"></div>
+                        <div class="cert-text">
+                            Has successfully passed the comprehensive examination in<br>
+                            <strong style="color:var(--accent-light); font-size:14pt;">Advanced Web Technologies</strong><br>
+                            With outstanding performance, this certificate is awarded with distinction.
+                        </div>
+                        <div style="width:100%; display:flex; justify-content:space-between; margin-top:30px; padding-top:15px;">
+                            <div style="text-align:center;">
+                                <div style="font-size:9pt; color:#666; text-transform:uppercase; margin-bottom:5px; letter-spacing:1px;">Authorized Signature</div>
+                                <div style="font-size:11pt; color:var(--accent-color); font-family:'Courier New', monospace; font-weight:bold;">DUSTER ADMIN</div>
+                            </div>
+                            <div style="text-align:center;">
+                                <div style="font-size:9pt; color:#666; text-transform:uppercase; margin-bottom:5px; letter-spacing:1px;">Date of Issue</div>
+                                <div style="font-size:11pt; color:#fff; font-family:'Courier New', monospace;" id="cert-date">--/--/----</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="cert-right-texture"></div>
+                </div>
+            </div>
+        </div>
+
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:15px 0;">
+            <button id="download-cert-btn" class="hidden export-btn">📥 Download PDF</button>
+            <button id="export-image-btn" class="hidden export-btn">📸 Export as Image</button>
+            <button id="toggle-review-btn" class="btn-secondary" style="width:auto; padding:12px 25px;">🔎 Review Answers</button>
+        </div>
+
+        <div id="review-section" class="hidden" style="margin-top:30px; border-top:1px dashed var(--accent-color); padding-top:20px;">
+            <h3 style="margin-bottom:15px; color:var(--accent-light);">📋 Error Report & Correct Answers:</h3>
+            <div id="review-list"></div>
+        </div>
+
+        <div style="margin-top:30px; border-top:1px dashed var(--accent-color); padding-top:20px;">
+            <h3 style="color:var(--gold);">🏆 Leaderboard</h3>
+            <div id="leaderboard-result" style="margin-top:15px;"></div>
+        </div>
+
+        <button id="restart-btn" style="max-width:500px; margin-top:20px; width:100%;">🔄 Retake Exam</button>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
